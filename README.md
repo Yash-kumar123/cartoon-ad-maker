@@ -168,7 +168,7 @@ There are three kinds. Set them in `voices`:
 **All voices**
 
 - For fluent Hinglish, write Hindi words in हिंदी and English words in English: `"मेरी website कब बनेगी?"`
-- Brand names may need Hindi spelling: `वैक्सलॉर`
+- Brand names may need Hindi spelling: `मीना स्वीट्स`
 - For the online voices, `voicePitch: { meena: -14 }` makes a voice deeper or higher. `speed` and `pitch` also work on a single line.
 - The online voices send the spoken text to Microsoft. They come through the open-source `edge-tts` tool, which is not an official Microsoft product, so check Microsoft's terms before using them in paid ads.
 - For the most natural result, record each line on your phone, put the files in `assets` and use `audio`.
