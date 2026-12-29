@@ -1,0 +1,190 @@
+# Set up the cartoon ad maker
+
+This project turns a short story file into a vertical 3D cartoon ad with voices, captions, music and sound effects. You need this page once per computer.
+
+> **Shortcut:** open the project folder in Claude or Antigravity and say:
+> *"Read SETUP.md and set this up for me."*
+
+## What you need
+
+- Windows, macOS or Linux. Tested on Windows 11 only.
+- About 3 GB of free space, and internet for the setup.
+- Any computer works. A graphics card makes the drawing faster. The most expressive voices need an NVIDIA card with 6 GB; everyone else can use the free online voices.
+
+| AI tool | Works? |
+|---|---|
+| **Claude desktop app, Code tab** | Yes. Made and tested with it |
+| **Claude Code** in a terminal or VS Code | Yes |
+| **Google Antigravity** | Should work: it reads `AGENTS.md` and the `/new-reel` skill by itself. Not tested yet |
+| Codex, Cursor and others that read `AGENTS.md` | Should work. Not tested yet |
+| Normal Claude chat (claude.ai or the phone app) | No. It cannot run the video tools |
+| No AI tool | Yes. Follow the steps below and edit `story.js` yourself |
+
+## Setup (about 10 minutes)
+
+### 1. Install four free programs
+
+Skip the ones you have. Open a **new** terminal afterwards.
+
+| | Windows | macOS | Linux (Ubuntu) |
+|---|---|---|---|
+| Git | `winget install Git.Git` | `brew install git` | `sudo apt install git` |
+| Node.js 22.19+ | `winget install OpenJS.NodeJS.LTS` | `brew install node` | from [nodejs.org](https://nodejs.org) |
+| Python 3.10 to 3.14 | `winget install Python.Python.3.12` | `brew install python@3.12` | `sudo apt install python3 python3-venv` |
+| FFmpeg | `winget install Gyan.FFmpeg` | `brew install ffmpeg` | `sudo apt install ffmpeg` |
+
+### 2. Get the project
+
+```powershell
+git clone https://github.com/Yash-kumar123/cartoon-ad-maker.git
+```
+
+```powershell
+cd cartoon-ad-maker
+```
+
+### 3. Install the rest and test it
+
+```powershell
+node setup.mjs
+```
+
+It installs everything else, then makes a 2-second test video in `out/hello-draft.mp4`. You are done when it says **Ready**. If something is missing, it tells you what to type. You can run it again at any time: it only does what is missing.
+
+### 4. Open the folder in your AI tool
+
+**Claude desktop app:** open the **Code** tab and choose the `cartoon-ad-maker` folder.
+
+**Claude Code in a terminal:** run `claude` inside the folder.
+
+**Antigravity:** click the new project icon next to **Projects**, then **Add Folder**, choose `cartoon-ad-maker` and click **Create**. Trust the folder if it asks, and approve the commands it wants to run.
+
+Open the project folder itself, not a folder above it. Otherwise the tool does not find the instructions.
+
+## Make your first video
+
+**With Claude or Antigravity**, type `/new-reel`, or say it in your own words:
+
+> *Make a 30-second reel for my sweet shop. The owner is worried because nobody orders online.*
+
+It first asks about your business, then shows you the script, the voices and pictures of every scene. You approve each step before the long final render.
+
+**Already have an idea or a script?** Fill in a form from [SCRIPT-TEMPLATE.md](SCRIPT-TEMPLATE.md) and send it instead.
+
+**By hand:** change the text in `story.js`, then:
+
+| Step | Command | Time |
+|---|---|---|
+| One picture per line | `npm run stills` | under a minute |
+| Quick version | `npm run draft` | about 8 minutes per minute of video |
+| Final video, saved in `out` | `npm run make` | about 15 minutes per minute of video |
+
+Times are from a laptop with an RTX 3050. Without a graphics card it takes much longer. After the first time, only the scenes you changed are drawn again.
+
+Every option is explained in [README.md](README.md), and `examples/all-options.js` shows all of them.
+
+## Better voices (optional)
+
+`story.js` uses free online voices. For the most natural, acted voices you need an NVIDIA card with 6 GB. It downloads about 10 GB:
+
+```powershell
+node setup.mjs --voice
+```
+
+Then invent your speakers from a description:
+
+```powershell
+node voice.mjs shopkeeper "middle-aged man, deep warm voice"
+```
+
+Nobody real is copied. You can also use your own recording as a clip, but only use a real person's voice with their permission.
+
+## Live preview and hand editing (optional)
+
+`npm run preview` shows your changes in the browser while you type, and `npm run edit` opens the video on a timeline where you move things with the mouse. Both work right after the setup.
+
+To let **Claude** use these tools better, run these once in the project folder and then start a new session:
+
+```powershell
+claude plugin marketplace add heygen-com/hyperframes
+```
+
+```powershell
+claude plugin install hyperframes@hyperframes --scope local
+```
+
+```powershell
+npx skills add openfilm/openfilm --skill openfilm -a claude-code --copy -y
+```
+
+For **OpenChatCut**, a separate app with a bigger timeline, see [README.md](README.md#openchatcut-optional-not-tested-here-yet).
+
+## Put your own copy on GitHub
+
+**The easy way:** click **Fork** at the top of the GitHub page. Then clone your fork in step 2 instead.
+
+**As a new project of your own:** first create an **empty** repository at [github.com/new](https://github.com/new) (no README, no licence). Then run this inside the folder, with your own address:
+
+```powershell
+git remote set-url origin https://github.com/YOUR-NAME/YOUR-REPO.git
+```
+
+```powershell
+git push -u origin main
+```
+
+Or tell your AI tool: *"Put this project in my new GitHub repo: (address)."* You sign in to GitHub yourself when it asks.
+
+**Your own work stays on your computer.** Not uploaded, on purpose: your story files (every `.js` file next to `story.js`), scripts named `...-script.txt`, everything in `assets` (logos, voices), finished videos (`out`), hand edits (`edit`), and downloaded tools. `story.js` itself **is** uploaded, so copy it to a new name for real videos.
+
+To upload one of your stories anyway:
+
+```powershell
+git add -f my-story.js
+```
+
+```powershell
+git commit -m "Add my story"
+```
+
+```powershell
+git push
+```
+
+## Get the newest version
+
+```powershell
+git pull
+```
+
+```powershell
+node setup.mjs
+```
+
+## If something goes wrong
+
+Start with `node setup.mjs --check`. It tests each part and prints the fix.
+
+| Problem | Fix |
+|---|---|
+| `node`, `python` or `ffmpeg` "is not recognized" | Close the terminal and open a new one. If it still fails, install it again from step 1 |
+| Windows opens the Microsoft Store instead of Python | Install Python with the command in step 1 |
+| "Setup is not finished" | Run `node setup.mjs` |
+| "This story uses the expressive voice, which is not installed" | Run `node setup.mjs --voice`, or use `hi-IN-MadhurNeural` (man) and `hi-IN-SwaraNeural` (woman) in `voices` |
+| "Could not make every voice line" | The online voices need internet. Run the same command again: finished lines are kept |
+| The render stopped halfway | Run the same command again. Finished scenes are kept |
+| Out of memory, or the computer is very slow | Use fewer workers. PowerShell: `$env:WORKERS=1; npm run make`. macOS and Linux: `WORKERS=1 npm run make` |
+| The live preview is black | Open it in Chrome or Edge, not in the AI tool's built-in browser |
+| `/new-reel` is not listed | Open the project folder itself and start a new session |
+| "Repository not found" when cloning | The address is wrong, or the repository is private and you are not invited |
+
+## For AI tools
+
+When asked to set this up:
+
+1. Run `node setup.mjs --check`. If Node itself is missing, start with the table in step 1.
+2. Ask before installing any program from step 1. Use the command for the user's system.
+3. Run `node setup.mjs`. It takes several minutes, so give it a long timeout or run it in the background. Do not add `--voice` unless the user wants it: it is a 10 GB download.
+4. It must end with "Ready". Then look at `out/hello-draft.mp4` or tell the user where it is.
+5. Read `AGENTS.md` before making a video.
+6. For GitHub: the user creates the repository and signs in. Ask before every first push, say whether the repository is public or private, and check `git ls-files` for private files first. Never use `git add -f` on somebody's story, script, logo or voice unless they ask.

@@ -1,0 +1,28 @@
+{
+  "name": "cartoon-ad-template",
+  "version": "1.0.0",
+  "private": true,
+  "type": "module",
+  "description": "Edit story.js, run one command, get a vertical cartoon ad.",
+  "license": "MIT",
+  "scripts": {
+    "setup": "node setup.mjs",
+    "check": "node setup.mjs --check",
+    "make": "node make.mjs",
+    "draft": "node make.mjs --draft",
+    "voice": "node make.mjs --voice-only",
+    "stills": "node make.mjs --stills",
+    "preview": "node make.mjs --preview",
+    "edit": "node make.mjs --edit"
+  },
+  "engines": {
+    "node": ">=22.19"
+  },
+  "dependencies": {
+    "@fontsource/baloo-2": "^6.0.1",
+    "@fontsource/rubik": "^6.0.0",
+    "esbuild": "^0.28.2",
+    "hyperframes": "^0.10.81",
+    "three": "^0.188.0"
+  }
+}

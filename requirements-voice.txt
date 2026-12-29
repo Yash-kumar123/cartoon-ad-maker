@@ -1,0 +1,7 @@
+# Expressive voice, installed into ~/.voicelab by: node setup.mjs --voice   (NVIDIA card, Windows or Linux)
+--extra-index-url https://download.pytorch.org/whl/cu128
+torch==2.8.0+cu128
+torchaudio==2.8.0+cu128
+voxcpm==2.0.3
+soundfile>=0.14,<1
+scipy>=1.15,<2

@@ -1,0 +1,38 @@
+# installed by setup.mjs
+node_modules/
+.venv/
+models/
+
+# made by make.mjs
+build/
+out/
+edit/
+
+# yours: story files, logos and voices stay on your computer (SETUP.md says how to upload one anyway)
+/*.js
+!/story.js
+/assets/
+
+# private: script drafts, keys, settings of one computer
+*-script.txt
+*-script-draft.txt
+.env
+.env.*
+*.key
+*.pem
+.claude/settings.local.json
+.claude/launch.json
+
+# optional tools, installed per computer (SETUP.md, "Live preview and hand editing")
+.claude/skills/openfilm/
+.claude/skills/openchatcut/
+skills-lock.json
+
+# system files
+__pycache__/
+*.log
+.DS_Store
+Thumbs.db
+desktop.ini
+.vscode/
+.idea/

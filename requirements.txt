@@ -1,0 +1,6 @@
+# Voice tools, installed into .venv by setup.mjs
+kokoro-onnx==0.7.0
+edge-tts>=7.4.3,<8
+soundfile>=0.14,<1
+scipy>=1.15,<2
+numpy>=2.0.2,<3
