@@ -18,7 +18,7 @@ export class Person {
     if (k.hair === "long") { c.save(); this.headPose(c, m); this.longBack(c, k, m.hair); c.restore(); }
     this.torso(c, k);
     c.save(); this.headPose(c, m); this.head(c, k, m); c.restore();
-    c.translate(0, -st.lift); this.arm(c, k, -1, st.l, st.hl); this.arm(c, k, 1, st.r, st.hr);
+    c.translate(0, -st.lift); this.arm(c, k, -1, st.l, st.hl, st.gl); this.arm(c, k, 1, st.r, st.hr, st.gr);
     c.restore(); return this.sticker();
   }
   headPose(c, m) { c.translate(m.look * 5, m.nod - m.lift * 0.3); c.translate(0, -490); c.rotate(m.tilt * R); c.translate(0, 490); }
@@ -98,24 +98,24 @@ export class Person {
     if (k.pattern === "zigzag") { c.globalAlpha = 1; c.lineWidth = 9; for (const y of [-420, -330]) { c.beginPath(); for (let i = 0; i <= 12; i++) c.lineTo(-120 + i * 20, y + (i % 2) * 20); c.stroke(); } }
     c.globalAlpha = 1;
   }
-  arm(c, k, s, [a1, a2], hand) {
+  arm(c, k, s, [a1, a2], hand, open) {
     const x0 = s * 92, y0 = -456, x1 = x0 + s * Math.sin(a1 * R) * 102, y1 = y0 + Math.cos(a1 * R) * 102, x2 = x1 + s * Math.sin(a2 * R) * 98, y2 = y1 + Math.cos(a2 * R) * 98;
     const full = k.top === "jacket" || k.top === "hoodie" || k.top === "kurta" || k.top === "coat", sleeve = k.top === "vest" || k.top === "saree" || k.top === "overalls" ? k.inner : k.topColor;
     const whole = (w, col) => { c.strokeStyle = col; c.lineWidth = w; c.beginPath(); c.moveTo(x0, y0); c.lineTo(lerp(x0, x1, 0.7), lerp(y0, y1, 0.7)); c.quadraticCurveTo(x1, y1, lerp(x1, x2, 0.34), lerp(y1, y2, 0.34)); c.lineTo(x2, y2); c.stroke(); };
-    this.hand(c, k, x2, y2, Math.atan2(y2 - y1, x2 - x1), hand, s);
+    this.hand(c, k, x2, y2, Math.atan2(y2 - y1, x2 - x1), hand, s, open);
     whole(57, INK); whole(40, full ? sleeve : k.skin);
     if (full) line(c, [[lerp(x1, x2, 0.9), lerp(y1, y2, 0.9)], [x2, y2]], 40, k.top === "coat" ? k.inner : k.trim);
     else { const e = 0.66, xe = lerp(x0, x1, e), ye = lerp(y0, y1, e); line(c, [[x0, y0], [xe, ye]], 66, INK); line(c, [[x0, y0], [xe, ye]], 49, sleeve); }
     if (k.earrings) line(c, [[lerp(x1, x2, 0.8), lerp(y1, y2, 0.8)], [lerp(x1, x2, 0.86), lerp(y1, y2, 0.86)]], 46, k.trim, "butt");
   }
-  hand(c, k, x, y, ang, type, s) {
+  hand(c, k, x, y, ang, type, s, open = 1) { // open: 0 = fingers curled in, 1 = stretched out
     c.save(); c.translate(x, y); c.rotate(ang); if (s < 0) c.scale(1, -1); c.translate(20, 0);
-    const blob = (f) => { f([[0, 0], [6, 0]], 52);
+    const blob = (g) => { const f = ([a, b], w) => g([a, [lerp(a[0], b[0], open), lerp(a[1], b[1], open)]], w); g([[0, 0], [6, 0]], 52);
       if (type === "open") { f([[10, -13], [34, -17]], 17); f([[14, 0], [40, 0]], 17); f([[10, 13], [34, 16]], 17); f([[-4, -20], [6, -36]], 17); }
       if (type === "point") f([[10, -12], [50, -14]], 17);
       if (type === "thumb") f([[6, -14], [14, -46]], 20);
       if (type === "fist" || type === "phone") f([[0, -18], [16, -22]], 17); };
-    if (type === "phone") { c.fillStyle = "#1b2140"; c.strokeStyle = INK; c.lineWidth = 7; rr(c, 0, -34, 92, 60, 10); c.fill(); c.stroke(); c.fillStyle = "#bfe6ff"; rr(c, 8, -26, 76, 44, 5); c.fill(); }
+    if (type === "phone" && open > 0.05) { c.save(); c.scale(open, open); c.fillStyle = "#1b2140"; c.strokeStyle = INK; c.lineWidth = 7; rr(c, 0, -34, 92, 60, 10); c.fill(); c.stroke(); c.fillStyle = "#bfe6ff"; rr(c, 8, -26, 76, 44, 5); c.fill(); c.restore(); }
     blob((p, w) => line(c, p, w + 16, INK)); blob((p, w) => line(c, p, w, k.skin));
     if (type === "fist") { c.strokeStyle = shade(k.skin, -0.35); c.lineWidth = 4; for (const v of [-6, 6]) { c.beginPath(); c.moveTo(14, v); c.lineTo(27, v); c.stroke(); } }
     c.restore();
