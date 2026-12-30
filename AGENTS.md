@@ -34,9 +34,9 @@ This project turns one story file into a vertical (1080×1920) 3D cartoon ad: vo
 - No NVIDIA card: `hi-IN-MadhurNeural` (man) and `hi-IN-SwaraNeural` (woman), online.
 - Very short lines (one or two words) sound worst. Make them a little longer.
 
-**5. Look at every picture.** `node make.mjs <name>.js --stills` writes one picture per line to `out/<name>-stills`. Open them. Check cut-off words, covered faces, wrong moods, empty scenes and spelling.
+**5. Look at every picture.** `node make.mjs <name>.js --stills` writes one picture per line to `out/<name>-stills`, and all of them together to `all-lines.jpg`. Open that sheet first, then the single pictures. Check cut-off words, covered faces, wrong moods, empty scenes and spelling.
 
-**6. Render.** Final: `node make.mjs <name>.js` → `out/<name>.mp4`, about 15 minutes per minute of video. Run it in the background. A stopped render continues where it was. Use `--draft` when the user wants to see the movement sooner.
+**6. Render.** Final: `node make.mjs <name>.js` → `out/<name>.mp4`, about 2 minutes per minute of video on an RTX 3050 laptop, and much longer without a graphics card. A laptop on battery is slower. Run it in the background. A stopped render continues where it was. Use `--draft` when the user wants to see the movement sooner.
 
 **7. Check the result before you say it is done.** Look at frames from the start, every scene change and the end. Confirm that it has sound and the expected length.
 
@@ -62,7 +62,7 @@ node make.mjs <name>.js --preview      live in the browser, rebuilt on every sav
 node make.mjs <name>.js --edit         timeline for editing by hand -> edit/<name>/
 ```
 
-Without a name, `story.js` is used. `--preview` and `--edit` open the user's browser; add `--no-open` to stop that. Set `WORKERS=1` on weak computers.
+Without a name, `story.js` is used. `--preview` and `--edit` open the user's browser; add `--no-open` to stop that. On weak computers set `WORKERS=1` and `SHARP=1` (see "How a render works" in `README.md`).
 
 ## Where things are
 
@@ -70,7 +70,9 @@ Without a name, `story.js` is used. `--preview` and `--edit` open the user's bro
 |---|---|
 | Every story option | `README.md`, `examples/all-options.js` |
 | Forms for ideas and scripts | `SCRIPT-TEMPLATE.md` |
-| Checks, voices, timeline, page, render, cache | `make.mjs` |
+| Checks, voices, timeline, page, scene cache | `make.mjs` |
+| Hidden browsers, frames to video, stills | `engine/render.mjs` |
+| Fast canvas textures, reading frames back | `engine/gpu.js` |
 | Scene drawing, light and camera | `engine/main.js` |
 | Movement and poses | `engine/motion.js` |
 | People and their faces | `engine/characters.js` |
@@ -79,6 +81,7 @@ Without a name, `story.js` is used. `--preview` and `--edit` open the user's bro
 | Captions, big words, confetti | `engine/hud.js` |
 | Music, sound effects, mixing | `engine/audio.py` |
 | Expressive voice and its checks | `engine/voice_vox.py` |
+| Allowed names, and the story check | `engine/check.mjs` |
 | Live preview, hand-editing timeline | `engine/live.mjs`, `engine/edit.mjs` |
 
 `build/`, `out/`, `edit/`, `models/`, `.venv/` and `node_modules/` are made by the tools and stay out of git.
@@ -88,7 +91,8 @@ Without a name, `story.js` is used. `--preview` and `--edit` open the user's bro
 - **A picture depends only on its scene and the time `t` inside that scene.** Several browsers draw frames in any order. No `Math.random`, no clocks, and nothing remembered from the frame before. Use `rng(seed)` from `engine/util.js`.
 - Each scene has its own clock: `scene.start` is 0 while drawing, and line times count from there.
 - Any edit to `engine/*.js` makes every scene of every video redraw once. Finish and check with `--stills` before a full render.
-- New names (sets, screens, actions, moods, effects) must also go into the `OK` lists at the top of `make.mjs` and into `README.md`. New sounds go into `sfx()` in `engine/audio.py`.
+- New names (sets, screens, actions, moods, effects) must also go into the `OK` lists in `engine/check.mjs` and into `README.md`. New sounds go into `sfx()` in `engine/audio.py`.
+- A canvas that is redrawn for every frame needs `liveTexture()` from `engine/gpu.js`, and `redraw()` after drawing. An ordinary `CanvasTexture` costs about 50 ms per frame each time it changes.
 - Images and fonts must be embedded in the page as `data:` addresses. Separate files stay black in the live preview.
 - Afterwards, run `--stills` on `examples/all-options.js` and one finished story to confirm that old videos still look right.
 

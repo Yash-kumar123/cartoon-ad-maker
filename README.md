@@ -25,7 +25,7 @@ You need Git, Node.js, Python and FFmpeg first. **[SETUP.md](SETUP.md)** explain
 ## Make a video
 
 1. Open `story.js` and change the text.
-2. Look at one picture per line (about 20 seconds):
+2. Look at one picture per line (about 15 seconds). `all-lines.jpg` shows all of them on one sheet:
 
    ```powershell
    npm run stills
@@ -37,7 +37,7 @@ You need Git, Node.js, Python and FFmpeg first. **[SETUP.md](SETUP.md)** explain
    npm run make
    ```
 
-Only the scenes you changed are drawn again, so a small fix takes about a minute instead of the whole wait. If you stop it halfway, the finished scenes are kept.
+Only the scenes you changed are drawn again, so a small fix takes seconds instead of the whole wait. If you stop it halfway, the finished scenes are kept.
 
 Other commands: `npm run draft` (quicker, lower quality), `npm run voice` (audio only), `npm run preview` and `npm run edit` (see below).
 
@@ -181,11 +181,25 @@ See [SETUP.md](SETUP.md). In short: `node setup.mjs`, and `node setup.mjs --voic
 
 Final videos are 60 frames per second and drafts are 30. For a 30 fps final (renders in about half the time), add `fps: 30,` near `music` in your story file.
 
+The final picture is drawn twice as large and then shrunk, so edges stay smooth. On a weak computer, `SHARP=1` draws it at normal size, which is faster (PowerShell: `$env:SHARP=1; npm run make`).
+
+## How a render works
+
+`engine/render.mjs` opens the page in hidden browsers, which draw different scenes at the same time. The finished frames go straight from the graphics card to FFmpeg. NVIDIA cards also compress the video themselves. If this does not work on a computer, `make.mjs` says so and uses the HyperFrames renderer instead, which takes a screenshot of every frame and is much slower.
+
+| Setting | What it does |
+|---|---|
+| `WORKERS=1` | One browser at a time: needs less memory |
+| `SHARP=1` | Normal size instead of double size |
+| `NO_GPU=1` | Does not use the graphics card (very slow) |
+| `SLOW=1` | Uses the HyperFrames renderer |
+
 ## Open-source parts
 
 | Part | Used for | Licence |
 |---|---|---|
-| [HyperFrames](https://github.com/heygen-com/hyperframes) | Turns the page into MP4, live preview | Apache-2.0 |
+| [HyperFrames](https://github.com/heygen-com/hyperframes) | Render browser, live preview, backup renderer | Apache-2.0 |
+| [Puppeteer](https://github.com/puppeteer/puppeteer) | Controls the render browser | Apache-2.0 |
 | [OpenFilm](https://github.com/openfilm/openfilm) | Editing by hand | MIT |
 | [OpenChatCut](https://github.com/0xsline/OpenChatCut) | Bigger timeline (separate app) | AGPL-3.0 |
 | [Three.js](https://github.com/mrdoob/three.js) | 3D sets, light, camera | MIT |

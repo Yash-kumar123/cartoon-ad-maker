@@ -1,11 +1,12 @@
 // The big laptop, the floating info panel and the spinning newspaper, with everything drawn on them.
 import * as THREE from "three";
 import { RoundedBoxGeometry } from "three/examples/jsm/geometries/RoundedBoxGeometry.js";
-import { canvas, clamp, lerp, ease, pop, rr, fit, shade, outCubic, FONT } from "./util.js";
+import { canvas, clamp, lerp, ease, pop, rr, fit, shade, outCubic, emoji, FONT } from "./util.js";
+import { liveTexture } from "./gpu.js";
 import { drawQR } from "./qr.js";
 const INK = "#141a2b", GREY = "#6d7690", GREEN = "#14a44d", TEAL = "#0f8f83";
 const tx = (c) => { const t = new THREE.CanvasTexture(c); t.colorSpace = THREE.SRGBColorSpace; t.anisotropy = 8; return t; };
-const text = (c, s, x, y, size, w = 700, col = INK, al = "left", max = 1100) => { c.textAlign = al; c.textBaseline = "middle"; fit(c, s, w, size, max); c.fillStyle = col; c.fillText(s, x, y); };
+const text = (c, s, x, y, size, w = 700, col = INK, al = "left", max = 1100) => { c.textAlign = al; c.textBaseline = "middle"; size = fit(c, s, w, size, max); if (emoji(c, s, x, y, size)) return; c.fillStyle = col; c.fillText(s, x, y); };
 const card = (c, x, y, w, h, r = 24, fill = "#fff", stroke) => { c.save(); c.shadowColor = "rgba(20,40,70,.16)"; c.shadowBlur = 22; c.shadowOffsetY = 8; rr(c, x, y, w, h, r); c.fillStyle = fill; c.fill(); c.restore(); if (stroke) { rr(c, x, y, w, h, r); c.strokeStyle = stroke; c.lineWidth = 6; c.stroke(); } };
 const at = (c, x, y, k, fn, r = 0) => { if (k <= 0) return; c.save(); c.translate(x, y); c.rotate(r); c.scale(k, k); fn(); c.restore(); };
 const tick = (c, x, y, r, k) => at(c, x, y, k, () => { c.fillStyle = GREEN; c.beginPath(); c.arc(0, 0, r, 0, 7); c.fill(); c.strokeStyle = "#fff"; c.lineWidth = r * 0.24; c.lineCap = c.lineJoin = "round"; c.beginPath(); c.moveTo(-r * 0.42, 0); c.lineTo(-r * 0.1, r * 0.34); c.lineTo(r * 0.46, -r * 0.32); c.stroke(); });
@@ -17,13 +18,13 @@ export const CRASH = [1.25, 2.5]; // the old website: error boxes start, then it
 // ---------- laptop: line.laptop = "old" | "new" | "end" ----------
 export class Laptop {
   constructor(story, logo) {
-    this.s = story; this.logo = logo; this.c = canvas(1280, 800); this.t = tx(this.c); this.g = new THREE.Group(); const dark = new THREE.MeshStandardMaterial({ color: "#1b1e2e", roughness: 0.45 }), metal = new THREE.MeshStandardMaterial({ color: "#c9d0dc", roughness: 0.4 });
+    this.s = story; this.logo = logo; this.c = canvas(1280, 800); this.t = liveTexture(this.c); this.g = new THREE.Group(); const dark = new THREE.MeshStandardMaterial({ color: "#1b1e2e", roughness: 0.45 }), metal = new THREE.MeshStandardMaterial({ color: "#c9d0dc", roughness: 0.4 });
     const lid = new THREE.Group(); const back = new THREE.Mesh(new RoundedBoxGeometry(2.58, 1.68, 0.07, 4, 0.03), metal), rim = new THREE.Mesh(new RoundedBoxGeometry(2.54, 1.64, 0.05, 4, 0.025), dark); rim.position.z = 0.025; const scr = new THREE.Mesh(new THREE.PlaneGeometry(2.4, 1.5), new THREE.MeshBasicMaterial({ map: this.t, color: 0xf0f0f0 })); scr.position.z = 0.053; back.castShadow = true; lid.add(back, rim, scr);
     const lc = canvas(256, 256), l = lc.getContext("2d"); plus(l, 128, 128, 170, "#8d96a8"); const mark = new THREE.Mesh(new THREE.PlaneGeometry(0.36, 0.36), new THREE.MeshBasicMaterial({ map: tx(lc), transparent: true })); mark.rotation.y = Math.PI; mark.position.z = -0.037; lid.add(mark); lid.rotation.x = -0.06; this.g.add(lid);
     const kc = canvas(1024, 400), k = kc.getContext("2d"); k.fillStyle = "#c9d0dc"; k.fillRect(0, 0, 1024, 400); k.fillStyle = "#23273a"; for (let y = 0; y < 4; y++) for (let x = 0; x < 13; x++) { rr(k, 60 + x * 70, 24 + y * 52, 62, 44, 8); k.fill(); } k.fillStyle = "#b3bccb"; rr(k, 380, 250, 264, 130, 14); k.fill(); const top = new THREE.MeshStandardMaterial({ map: tx(kc), roughness: 0.5 });
     const base = new THREE.Mesh(new THREE.BoxGeometry(2.66, 0.07, 1.0), [metal, metal, top, metal, metal, metal]); base.position.set(0, -0.87, 0.5); base.rotation.x = 0.1; base.castShadow = true; this.g.add(base);
   }
-  draw(name, u, t, line) { const c = this.c.getContext("2d"); c.setTransform(1, 0, 0, 1, 0, 0); c.globalAlpha = 1; c.textBaseline = "middle"; if (name === "new" && u < 0.85) this.old(c, 9, t); else this[name](c, name === "new" ? u - 0.85 : u, t, line); this.t.needsUpdate = true; }
+  draw(name, u, t, line) { const c = this.c.getContext("2d"); c.setTransform(1, 0, 0, 1, 0, 0); c.globalAlpha = 1; c.textBaseline = "middle"; if (name === "new" && u < 0.85) this.old(c, 9, t); else this[name](c, name === "new" ? u - 0.85 : u, t, line); this.t.redraw(); }
   old(c, u, t) {
     const n = this.s.shop.name, [a, b] = CRASH, shake = u > a && u < b ? Math.sin(u * 90) * 7 : 0; c.save(); c.translate(shake, 0); c.fillStyle = "#c8f0c0"; c.fillRect(-20, 0, 1320, 800); c.fillStyle = "#00f"; for (let i = 0; i < 40; i++) { c.globalAlpha = 0.08; c.fillRect((i * 97) % 1280, (i * 61) % 800, 26, 26); } c.globalAlpha = 1;
     c.fillStyle = "#ffef3a"; c.fillRect(0, 0, 1280, 120); text(c, "★ WELCOME TO " + n + " ★", 640, 64, 62, 900, "#e0118a", "center", 1200); c.fillStyle = "#000080"; c.fillRect(0, 120, 1280, 56); const m = "Last updated: 2009  ***  Site under construction  ***  Please visit again  ***  "; c.save(); c.beginPath(); c.rect(0, 120, 1280, 56); c.clip(); text(c, m + m, -((t * 150) % 900), 150, 34, 700, "#ffff66", "left", 9999); c.restore();
@@ -73,14 +74,14 @@ const title = (s) => s.toLowerCase().replace(/(^|\s)\S/g, (m) => m.toUpperCase()
 // ---------- floating info panel: line.panel = { title, note, rows: [[icon, big, small], ...] }, line.step = rows shown so far ----------
 export class Panel {
   constructor() {
-    this.c = canvas(1100, 1240); this.t = tx(this.c); this.g = new THREE.Group(); const m = new THREE.Mesh(new THREE.PlaneGeometry(2.3, 2.6), new THREE.MeshBasicMaterial({ map: this.t, transparent: true, color: 0xf4f4f4 })); this.g.add(m); const glow = new THREE.MeshBasicMaterial({ color: new THREE.Color("#4fd8ff").multiplyScalar(1.7) });
+    this.c = canvas(1100, 1240); this.t = liveTexture(this.c); this.g = new THREE.Group(); const m = new THREE.Mesh(new THREE.PlaneGeometry(2.3, 2.6), new THREE.MeshBasicMaterial({ map: this.t, transparent: true, color: 0xf4f4f4 })); this.g.add(m); const glow = new THREE.MeshBasicMaterial({ color: new THREE.Color("#4fd8ff").multiplyScalar(1.7) });
     for (const [w, h, x, y] of [[2.36, 0.022, 0, 1.32], [2.36, 0.022, 0, -1.32], [0.022, 2.66, -1.18, 0], [0.022, 2.66, 1.18, 0]]) { const b = new THREE.Mesh(new THREE.BoxGeometry(w, h, 0.03), glow); b.position.set(x, y, 0); this.g.add(b); } for (const [x, y] of [[-1, 1], [1, 1], [-1, -1], [1, -1]]) { const b = new THREE.Mesh(new THREE.BoxGeometry(0.16, 0.16, 0.05), glow); b.position.set(x * 1.18, y * 1.32, 0); b.scale.setScalar(0.55); this.g.add(b); }
   }
   draw(p, shown, t) { // shown = [seconds since each row appeared]
     const c = this.c.getContext("2d"); c.setTransform(1, 0, 0, 1, 0, 0); c.clearRect(0, 0, 1100, 1240); const g = c.createLinearGradient(0, 0, 0, 1240); g.addColorStop(0, p.warn ? "#10265c" : "rgba(16,38,92,.95)"); g.addColorStop(1, p.warn ? "#0a1438" : "rgba(10,20,56,.95)"); c.fillStyle = g; c.fillRect(0, 0, 1100, 1240); c.fillStyle = "rgba(120,220,255,.07)"; for (let y = (t * 60) % 40 - 40; y < 1240; y += 40) c.fillRect(0, y, 1100, 3);
     text(c, p.title, 550, 88, 74, 900, "#ffe27a", "center", 1000); if (p.sub) text(c, p.sub, 550, 160, 38, 500, "#a9dcff", "center", 1000);
     const five = p.rows.length > 4, step = five ? 194 : 236, h = five ? 172 : 208, z = h / 208; p.rows.forEach(([e, a, b], i) => { const u = shown[i], y = 216 + i * step, k = u >= 0 ? pop(u / 0.5) : 0; rr(c, 50, y, 1000, h, 32); c.strokeStyle = "rgba(120,200,255,.35)"; c.lineWidth = 4; c.setLineDash([16, 14]); c.stroke(); c.setLineDash([]); if (k <= 0) { text(c, String(i + 1), 550, y + h / 2 + 4, 92 * z, 900, "rgba(140,200,255,.25)", "center"); return; } const now = u < 1.2 ? 1 - u / 1.2 : 0; at(c, 550, y + h / 2, k, () => { rr(c, -500, -h / 2, 1000, h, 32); c.fillStyle = "#f7fbff"; c.fill(); c.strokeStyle = now > 0 ? `rgba(255,196,46,${now})` : "rgba(0,0,0,0)"; c.lineWidth = 14; c.stroke(); text(c, e, -404, 6, 112 * z, 500, INK, "center"); text(c, a, -310, -30 * z, 68 * (five ? 0.92 : 1), 900, "#0a1a44", "left", 620); text(c, b, -310, 44 * z, 42, 500, "#4a5678", "left", 620); }); (p.warn ? warn : tick)(c, 966, y + h / 2, 46, pop((u - 0.32) / 0.45) * (p.warn && u > 0.8 ? 1 + 0.08 * Math.sin(t * 9 + i) : 1)); });
-    if (p.note) text(c, p.note, 550, 1196, 36, 700, "#ffd98a", "center", 1000); this.t.needsUpdate = true;
+    if (p.note) text(c, p.note, 550, 1196, 36, 700, "#ffd98a", "center", 1000); this.t.redraw();
   }
 }
 

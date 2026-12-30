@@ -1,12 +1,13 @@
 // The giant phone and every app screen on it.
 import * as THREE from "three";
 import { RoundedBoxGeometry } from "three/examples/jsm/geometries/RoundedBoxGeometry.js";
-import { canvas, clamp, ease, pop, rr, fit, shade, FONT } from "./util.js";
+import { canvas, clamp, ease, pop, rr, fit, shade, emoji, FONT } from "./util.js";
 import { drawQR } from "./qr.js";
+import { liveTexture } from "./gpu.js";
 const W = 720, H = 1480, GREEN = "#14a44d", INK = "#141a2b", GREY = "#7a8296";
 export class Phone {
   constructor(story, logo) {
-    this.s = story; this.logo = logo; this.c = canvas(W, H); this.t = new THREE.CanvasTexture(this.c); this.t.colorSpace = THREE.SRGBColorSpace; this.t.anisotropy = 8;
+    this.s = story; this.logo = logo; this.c = canvas(W, H); this.t = liveTexture(this.c);
     this.g = new THREE.Group();
     const body = new THREE.Mesh(new RoundedBoxGeometry(1.62, 3.24, 0.14, 6, 0.07), new THREE.MeshStandardMaterial({ color: "#15131f", roughness: 0.4 })); body.castShadow = true;
     const shape = (w, h, r) => { const s = new THREE.Shape(); s.moveTo(-w / 2 + r, -h / 2); s.lineTo(w / 2 - r, -h / 2); s.quadraticCurveTo(w / 2, -h / 2, w / 2, -h / 2 + r); s.lineTo(w / 2, h / 2 - r); s.quadraticCurveTo(w / 2, h / 2, w / 2 - r, h / 2); s.lineTo(-w / 2 + r, h / 2); s.quadraticCurveTo(-w / 2, h / 2, -w / 2, h / 2 - r); s.lineTo(-w / 2, -h / 2 + r); s.quadraticCurveTo(-w / 2, -h / 2, -w / 2 + r, -h / 2); return s; };
@@ -16,13 +17,13 @@ export class Phone {
   }
   draw(name, u, t, line = {}, prev) { // prev = the screen it slides away from
     const c = this.c.getContext("2d"), k = prev ? 1 - Math.pow(1 - clamp(u / 0.38), 4) : 1; if (k < 1) { c.setTransform(1, 0, 0, 1, -k * W * 0.35, 0); this.page(prev.screen, 9, t, prev); c.fillStyle = `rgba(10,16,40,${k * 0.35})`; c.fillRect(0, 0, W, H); }
-    c.setTransform(1, 0, 0, 1, (1 - k) * W, 0); this.page(name, u, t, line); c.setTransform(1, 0, 0, 1, 0, 0); this.t.needsUpdate = true;
+    c.setTransform(1, 0, 0, 1, (1 - k) * W, 0); this.page(name, u, t, line); c.setTransform(1, 0, 0, 1, 0, 0); this.t.redraw();
   }
   page(name, u, t, line) { // u = seconds since this screen appeared
     const c = this.c.getContext("2d"), b = this.s.brand; c.fillStyle = "#f3f5fa"; c.fillRect(0, 0, W, H); c.textBaseline = "middle"; c.textAlign = "left";
     (this[name] || this.home).call(this, c, u, t, b, line); if (name !== "end") this.status(c, name === "order" || name === "chat" || name === "booking" || name === "pharmacy" ? "#fff" : INK);
   }
-  text(c, s, x, y, size, w = 700, col = INK, al = "left", max = 640) { c.textAlign = al; fit(c, s, w, size, max); c.fillStyle = col; c.fillText(s, x, y); }
+  text(c, s, x, y, size, w = 700, col = INK, al = "left", max = 640) { c.textAlign = al; size = fit(c, s, w, size, max); if (emoji(c, s, x, y, size)) return; c.fillStyle = col; c.fillText(s, x, y); }
   status(c, col) { this.text(c, "10:24", 54, 52, 32, 700, col); c.fillStyle = col; for (let i = 0; i < 4; i++) c.fillRect(556 + i * 11, 62 - i * 6, 7, 6 + i * 6); c.strokeStyle = col; c.lineWidth = 4; rr(c, 612, 40, 48, 24, 7); c.stroke(); c.fillRect(618, 46, 30, 12); }
   card(c, x, y, w, h, r = 28, stroke, fill = "#fff") { c.save(); c.shadowColor = "rgba(20,30,70,.12)"; c.shadowBlur = 22; c.shadowOffsetY = 8; rr(c, x, y, w, h, r); c.fillStyle = fill; c.fill(); c.restore(); if (stroke) { rr(c, x, y, w, h, r); c.strokeStyle = stroke; c.lineWidth = 6; c.stroke(); } }
   button(c, y, label, press = 0, h = 104, col = this.s.brand.primary) { c.save(); c.translate(W / 2, y + h / 2); c.scale(1 - press * 0.06, 1 - press * 0.06); rr(c, -312, -h / 2, 624, h, 26); c.fillStyle = shade(col, press * -0.25); c.fill(); this.text(c, label, 0, 3, h * 0.42, 700, "#fff", "center", 560); c.restore(); }

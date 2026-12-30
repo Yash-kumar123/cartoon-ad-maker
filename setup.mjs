@@ -43,7 +43,7 @@ function programs() {
 
 // ---------- what this script installs ----------
 const ready = {
-  parts: () => ["hyperframes", "three", "esbuild", "@fontsource/rubik", "@fontsource/baloo-2"].every((p) => existsSync(`node_modules/${p}/package.json`)),
+  parts: () => ["hyperframes", "puppeteer-core", "three", "esbuild", "@fontsource/rubik", "@fontsource/baloo-2"].every((p) => existsSync(`node_modules/${p}/package.json`)),
   python: () => existsSync(PY) && ask(PY, ["-c", "import kokoro_onnx, edge_tts, soundfile, scipy.signal; print('ok')"]) === "ok",
   models: () => MODELS.every(([n, size]) => existsSync(join("models", n)) && statSync(join("models", n)).size === size),
   browser: () => existsSync(HF) && !!ask(process.execPath, [HF, "browser", "path"]),

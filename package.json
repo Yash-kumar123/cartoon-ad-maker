@@ -23,6 +23,7 @@
     "@fontsource/rubik": "^6.0.0",
     "esbuild": "^0.28.2",
     "hyperframes": "^0.10.81",
+    "puppeteer-core": "^25.19.0",
     "three": "^0.188.0"
   }
 }

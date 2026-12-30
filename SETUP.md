@@ -75,9 +75,9 @@ It first asks about your business, then shows you the script, the voices and pic
 
 | Step | Command | Time |
 |---|---|---|
-| One picture per line | `npm run stills` | under a minute |
-| Quick version | `npm run draft` | about 8 minutes per minute of video |
-| Final video, saved in `out` | `npm run make` | about 15 minutes per minute of video |
+| One picture per line | `npm run stills` | about 15 seconds |
+| Quick version | `npm run draft` | about 1 minute per minute of video |
+| Final video, saved in `out` | `npm run make` | about 2 minutes per minute of video |
 
 Times are from a laptop with an RTX 3050. Without a graphics card it takes much longer. After the first time, only the scenes you changed are drawn again.
 
@@ -173,7 +173,8 @@ Start with `node setup.mjs --check`. It tests each part and prints the fix.
 | "This story uses the expressive voice, which is not installed" | Run `node setup.mjs --voice`, or use `hi-IN-MadhurNeural` (man) and `hi-IN-SwaraNeural` (woman) in `voices` |
 | "Could not make every voice line" | The online voices need internet. Run the same command again: finished lines are kept |
 | The render stopped halfway | Run the same command again. Finished scenes are kept |
-| Out of memory, or the computer is very slow | Use fewer workers. PowerShell: `$env:WORKERS=1; npm run make`. macOS and Linux: `WORKERS=1 npm run make` |
+| Out of memory, or the computer is very slow | Use one worker and normal size. PowerShell: `$env:WORKERS=1; $env:SHARP=1; npm run make`. macOS and Linux: `WORKERS=1 SHARP=1 npm run make` |
+| Rendering is slow on a laptop | Plug in the charger. On battery, Windows holds the graphics card back |
 | The live preview is black | Open it in Chrome or Edge, not in the AI tool's built-in browser |
 | `/new-reel` is not listed | Open the project folder itself and start a new session |
 | "Repository not found" when cloning | The address is wrong, or the repository is private and you are not invited |

@@ -22,13 +22,24 @@ if __name__ == "__main__":
     from voxcpm import VoxCPM
     jobs = json.load(open(sys.argv[1], encoding="utf-8")); refs = {}
     print(f"Loading the expressive voice (about 1 minute), then {len(jobs)} line(s)...", flush=True)
-    m = VoxCPM.from_pretrained("openbmb/VoxCPM2", load_denoiser=False, optimize=False); sr = m.tts_model.sample_rate
+    m = VoxCPM.from_pretrained("openbmb/VoxCPM2", load_denoiser=False, optimize=False); sr = m.tts_model.sample_rate; T = m.tts_model
+
+    def memory(steps):  # how much speech the model can look back on. Its own setting (8192 steps, about 20 minutes) fills a 6 GB card and makes every line two to three times slower
+        for lm in (T.base_lm, T.residual_lm): lm.setup_cache(1, steps, T.device, T._dtype())
+        torch.cuda.empty_cache()
+
+    def speak(j, k, usual):
+        torch.manual_seed(1000 * j["take"] + k)
+        return m.generate(text=(f"({j['tone']})" if j["tone"] else "") + j["text"], reference_wav_path=j.get("clip"), cfg_value=2.0, inference_timesteps=10, retry_badcase=False, max_len=int(usual * 1.9 * 6.25) + 6)  # the limit stops it from rambling on short lines
+
+    memory(1024)  # a line of 5 seconds needs about 150
     for n, j in enumerate(jobs, 1):
         t = time.time(); best = None
         if j.get("clip") and j["clip"] not in refs: r, s = sf.read(j["clip"], always_2d=True); refs[j["clip"]] = pitch(r.mean(1), s)
         want = refs.get(j.get("clip")) or j.get("pitch"); usual = len(j["text"].replace(" ", "")) / 11 + .5
         for k in range(j.get("tries", 4)):
-            torch.manual_seed(1000 * j["take"] + k); a = m.generate(text=(f"({j['tone']})" if j["tone"] else "") + j["text"], reference_wav_path=j.get("clip"), cfg_value=2.0, inference_timesteps=10, retry_badcase=False, max_len=int(usual * 1.9 * 6.25) + 6)  # the limit stops it from rambling on short lines
+            try: a = speak(j, k, usual)
+            except (ValueError, RuntimeError): memory(8192); a = speak(j, k, usual); memory(1024)  # a very long line
             p, d = pitch(a, sr), spoken(a, sr); off = abs(np.log2(max(p, 1) / want)) if want else 0; extra = max(0, d / usual - 1.35); score = off + extra * 1.5
             if best is None or score < best[0]: best = (score, a, p, d)
             if off < .38 and extra == 0: break

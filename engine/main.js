@@ -13,6 +13,7 @@ import { Laptop, Panel, Newspaper, Notice, CRASH } from "./screens.js";
 import { Stand } from "./qr.js";
 import { bakeActor, bakeCamera, stroll, spring } from "./motion.js";
 import * as hud from "./hud.js";
+import { use, liveTexture, camera } from "./gpu.js";
 import { clamp, lerp, ease, rng } from "./util.js";
 const S = window.STORY, W = 1080, H = 1920, hc = document.getElementById("hud").getContext("2d");
 let draw = () => {};
@@ -32,12 +33,12 @@ async function init() {
   let logo; if (S.logoFile) { logo = new Image(); logo.src = S.logoFile; await logo.decode(); }
   const renderer = new THREE.WebGLRenderer({ canvas: document.getElementById("scene"), antialias: true, preserveDrawingBuffer: true, powerPreference: "high-performance" });
   renderer.setSize(W, H, false); renderer.shadowMap.enabled = true; renderer.shadowMap.type = THREE.PCFShadowMap; renderer.toneMapping = THREE.NeutralToneMapping; renderer.toneMappingExposure = 1.14;
-  const scene = new THREE.Scene(), cam = new THREE.PerspectiveCamera(36, W / H, 0.1, 60), setSky = makeSky(scene);
-  const hemi = new THREE.HemisphereLight(0xffffff, 0x6b4a3a, 1), sun = new THREE.DirectionalLight(0xffffff, 1); sun.position.set(-3, 7, 6); sun.castShadow = true; sun.shadow.mapSize.set(2048, 2048); Object.assign(sun.shadow.camera, { left: -5, right: 5, top: 6.5, bottom: -2, near: 1, far: 20 }); sun.shadow.bias = -0.0006; sun.shadow.normalBias = 0.02; scene.add(hemi, sun);
+  use(renderer); const scene = new THREE.Scene(), cam = new THREE.PerspectiveCamera(36, W / H, 0.1, 60), setSky = makeSky(scene);
+  const hemi = new THREE.HemisphereLight(0xffffff, 0x6b4a3a, 1), sun = new THREE.DirectionalLight(0xffffff, 1); sun.position.set(-3, 7, 6); sun.castShadow = true; sun.shadow.mapSize.set(4096, 4096); sun.shadow.radius = 2.5; Object.assign(sun.shadow.camera, { left: -5, right: 5, top: 6.5, bottom: -2, near: 1, far: 20 }); sun.shadow.bias = -0.0006; sun.shadow.normalBias = 0.02; scene.add(hemi, sun);
   const points = [0, 1, 2].map(() => { const p = new THREE.PointLight(0xffb060, 0, 9, 1.6); scene.add(p); return p; }), HC = [new THREE.Color("#8f8fe0"), new THREE.Color("#fff6e6")], SC = [new THREE.Color("#ffc79a"), new THREE.Color("#ffe9c8")], PC = [new THREE.Color("#fbeee0"), new THREE.Color("#fbf8f3")], RED = new THREE.Color("#ff3b30");
 
   const sets = {}; for (const n of new Set(S.scenes.map((s) => s.set || "shop"))) { sets[n] = SETS[n](S.shop); sets[n].g.visible = false; scene.add(sets[n].g); }
-  const body = (look, res) => { const p = new Person(look, res), tx = new THREE.CanvasTexture(p.out); tx.colorSpace = THREE.SRGBColorSpace; tx.anisotropy = 8; const m = new THREE.Mesh(new THREE.PlaneGeometry(PLANE.w, PLANE.h).translate(0, PLANE.h / 2 - PLANE.foot, 0), new THREE.MeshBasicMaterial({ map: tx, transparent: true, alphaTest: 0.35 })), b = blob(); m.castShadow = true; m.visible = b.visible = false; scene.add(m, b); return { p, tx, m, b }; };
+  const body = (look, res) => { const p = new Person(look, res), tx = liveTexture(p.out); const m = new THREE.Mesh(new THREE.PlaneGeometry(PLANE.w, PLANE.h).translate(0, PLANE.h / 2 - PLANE.foot, 0), new THREE.MeshBasicMaterial({ map: tx, transparent: true, alphaTest: 0.35 })), b = blob(); m.castShadow = true; m.visible = b.visible = false; scene.add(m, b); return { p, tx, m, b }; };
   const people = {}, extra = Array.from({ length: Math.max(3, ...S.scenes.flatMap((s) => s.lines.map((l) => l.crowd || 0))) }, (_, i) => body(someone(i + 1), 1)); for (const n of new Set(S.scenes.flatMap((s) => (s.people || []).map((p) => p.who)))) people[n] = body(S.cast[n], 1.6);
   const phone = new Phone(S, logo), has = (k) => S.scenes.some((s) => s.lines.some((l) => l[k])), laptop = has("laptop") && new Laptop(S, logo), panel = has("panel") && new Panel(), stand = has("qr") && new Stand(S); for (const d of [phone, laptop, panel, stand]) if (d) { d.g.visible = false; scene.add(d.g); }
 
@@ -57,11 +58,11 @@ async function init() {
   });
   const dust = new Puffs(scene);
 
-  const rt = new THREE.WebGLRenderTarget(W, H, { type: THREE.HalfFloatType, samples: 4 }), comp = new EffectComposer(renderer, rt); comp.addPass(new RenderPass(scene, cam)); comp.addPass(new UnrealBloomPass(new THREE.Vector2(W / 2, H / 2), 0.42, 0.6, 1)); comp.addPass(new OutputPass());
+  const rt = new THREE.WebGLRenderTarget(W, H, { type: THREE.HalfFloatType, samples: 4 }), comp = new EffectComposer(renderer, rt); comp.renderTarget1.samples = 0; comp.addPass(new RenderPass(scene, cam)); const glow = new UnrealBloomPass(new THREE.Vector2(W / 2, H / 2), 0.42, 0.6, 1), fitGlow = glow.setSize.bind(glow); glow.setSize = () => fitGlow(W, H); comp.addPass(glow); comp.addPass(new OutputPass());
   const fin = new ShaderPass({ uniforms: { tDiffuse: { value: null }, blur: { value: 0 }, vig: { value: 0.4 } }, vertexShader: "varying vec2 v;void main(){v=uv;gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.);}",
     fragmentShader: "uniform sampler2D tDiffuse;uniform float blur,vig;varying vec2 v;float h(vec2 p){return fract(sin(dot(p,vec2(12.9898,78.233)))*43758.5453);}void main(){vec3 c=vec3(0.);if(blur>.002){float j=h(gl_FragCoord.xy)-.5;for(int i=0;i<32;i++){float k=((float(i)+j)/31.-.5)*blur;c+=texture2D(tDiffuse,vec2(clamp(v.x+k,.002,.998),v.y)).rgb;}c/=32.;}else c=texture2D(tDiffuse,v).rgb;float g=dot(c,vec3(.3,.59,.11));c=mix(vec3(g),c,1.05);c=mix(c,c*c*(3.-2.*c),.12);vec2 q=v-.5;c*=1.-vig*smoothstep(.25,.85,length(q*vec2(1.,1.1)));gl_FragColor=vec4(c,1.);}" }); comp.addPass(fin);
 
-  const show = (o, st, x, y, z, size, day) => { o.p.draw(st); o.tx.needsUpdate = true; o.m.visible = o.b.visible = true; o.m.position.set(x, y + 0.004, z); o.m.scale.set(size, size, 1); o.m.material.color.copy(PC[0]).lerp(PC[1], day); o.b.position.set(x, y + 0.014, z - 0.02); const k = clamp(1 - st.hop / 110); o.b.scale.set(size * (0.6 + 0.4 * k), size * (0.6 + 0.4 * k), 1); o.b.material.opacity = 0.35 + 0.65 * k; };
+  const show = (o, st, x, y, z, size, day) => { o.p.draw(st); o.tx.redraw(); o.m.visible = o.b.visible = true; o.m.position.set(x, y + 0.004, z); o.m.scale.set(size, size, 1); o.m.material.color.copy(PC[0]).lerp(PC[1], day); o.b.position.set(x, y + 0.014, z - 0.02); const k = clamp(1 - st.hop / 110); o.b.scale.set(size * (0.6 + 0.4 * k), size * (0.6 + 0.4 * k), 1); o.b.material.opacity = 0.35 + 0.65 * k; };
   draw = (T) => {
     T += 1e-4; let si = S.scenes.findIndex((s) => T < s.t0 + s.end); if (si < 0) si = S.scenes.length - 1; const sc = S.scenes[si], t = T - sc.t0, u = t, place = sc.place, day = clamp(sc.day(t)), li = sc.li(t), line = sc.lines[li], next = sc.lines[li + 1], v = t - line.start, out = clamp(((next ? next.start - 0.1 : sc.end - 0.1) - t) / 0.2);
     // light, sky and everything that moves by itself
@@ -94,6 +95,15 @@ async function init() {
     if (!S.clean && t >= line.start - 0.02) hud.caption(hc, line, t, top === "bottom" ? 1640 : top === "top" ? 300 : sl ? 1640 : 300, out);
   };
   draw(window.__hfThreeTime ?? 0); draw(0);
+  // for make.mjs: draws q times larger than the video and shrinks it, so every edge is smooth
+  let grab, big = 1; const size = (q) => { if (q !== big) { comp.renderTarget2.samples = q > 1 ? 2 : 4; renderer.setPixelRatio(q); comp.setPixelRatio(q); big = q; grab = null; } grab ??= camera(hc.canvas, W, H, q); };
+  window.__film = async ({ from, frames, fps, q }, send) => { // send(number, picture) hands a frame to the video encoder. A few frames are on their way at any time
+    const read = [], out = new Set(); size(q); comp.renderToScreen = false;
+    const pass = async () => { const [n, b] = read.shift(), d = await b; while (out.size > 2) await Promise.race(out); const p = send(n, new Blob([d])).then(() => out.delete(p)); out.add(p); };
+    for (let n = 0; n < frames; n++) { draw(from + n / fps); read.push([n, grab(comp.readBuffer.texture)]); if (read.length > 3) await pass(); }
+    while (read.length) await pass(); await Promise.all(out); comp.renderToScreen = true;
+  };
+  window.__still = (t, q) => { size(q); draw(t); const c = document.createElement("canvas"), g = c.getContext("2d"); c.width = W; c.height = H; g.imageSmoothingQuality = "high"; for (const p of [renderer.domElement, hc.canvas]) g.drawImage(p, 0, 0, W, H); return new Promise((ok) => c.toBlob(ok, "image/png")); };
 }
 const hf = window.__hyperframes;
 if (hf?.registerFrameSource) hf.registerFrameSource({ element: document.getElementById("scene"), ready: init(), render: (t) => draw(t) });

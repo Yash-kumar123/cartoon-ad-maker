@@ -2,9 +2,11 @@
 import { spawn, spawnSync } from "node:child_process";
 import { createHash } from "node:crypto";
 import { existsSync, mkdirSync, writeFileSync, copyFileSync, readFileSync, readdirSync, renameSync, rmSync, statSync, openSync } from "node:fs";
-import { cpus, homedir } from "node:os";
+import { homedir } from "node:os";
 import { join, resolve, extname } from "node:path";
 import { pathToFileURL } from "node:url";
+import { check, where } from "./engine/check.mjs";
+import { encoder, film, stills } from "./engine/render.mjs";
 process.chdir(import.meta.dirname);
 const args = process.argv.slice(2), has = (f) => args.includes(f);
 const storyFile = args.find((a) => a.endsWith(".js")) || "story.js", title = storyFile.replace(/^.*[\\/]|\.js$/g, "");
@@ -15,25 +17,8 @@ if (has("--preview")) { await (await import("./engine/live.mjs")).live(storyFile
 const story = (await import(pathToFileURL(resolve(storyFile)).href).catch((e) => stop(`${storyFile} has a typing mistake: ${e.message}`))).default;
 
 // ---------- check the story and explain mistakes in plain words ----------
-const OK = { set: ["shop", "street", "office", "room", "clinic", "studio", "pharmacy"], time: ["day", "night"], camera: ["wide", "medium", "close", "face", "phone"],
-  screen: ["home", "products", "golive", "live", "order", "end", "chat", "plan", "site", "booking", "pharmacy"], laptop: ["old", "new", "end", "blank", "store"], fx: ["confetti", "coins", "money", "rocket", "sparkle"], bigColor: ["red", "gold", "green", "purple"],
-  action: ["idle", "talk", "wave", "hips", "cheer", "point", "thumb", "shrug", "scratch", "phone", "sad"], mood: ["smile", "happy", "sad", "shock", "angry"] };
-const bad = [], one = (where, k, v) => v !== undefined && !OK[k].includes(v) && bad.push(`${where}: ${k} "${v}" is not available. Use one of: ${OK[k].join(", ")}`);
-story.scenes.forEach((s, i) => {
-  const w = `Scene ${i + 1}`; ["set", "time", "camera"].forEach((k) => one(w, k, s[k]));
-  (s.people || []).forEach((p) => story.cast[p.who] || bad.push(`${w}: person "${p.who}" is not in cast`));
-  if (!s.lines?.length) bad.push(`${w}: needs at least one line`);
-  (s.lines || []).forEach((l, j) => {
-    const wl = `${w}, line ${j + 1}`; ["screen", "laptop", "fx", "bigColor", "camera", "time"].forEach((k) => one(wl, k, l[k])); for (const w of Object.keys({ ...l.move, ...l.do, ...l.mood })) if (!(s.people || []).some((p) => p.who === w)) bad.push(`${wl}: "${w}" is not in this scene's people`);
-    Object.values(l.do || {}).forEach((a) => one(wl, "action", a)); Object.values(l.mood || {}).forEach((a) => one(wl, "mood", a));
-    if (!l.say && !l.audio && !l.hold) bad.push(`${wl}: needs "say", "audio" or "hold"`);
-    if (l.audio && !existsSync(l.audio)) bad.push(`${wl}: audio file not found: ${l.audio}`);
-    if (l.say && !l.audio && !/[\u0900-\u097F]/.test(l.say)) console.warn(`! ${wl}: "say" is not in हिंदी letters, so the voice may mispronounce it.`);
-  });
-});
-if (story.brand.logo && !existsSync(story.brand.logo)) bad.push(`brand.logo not found: ${story.brand.logo}`);
-if (!story.brand.qr && story.scenes.some((s) => s.lines?.some((l) => l.qr || l.scan))) bad.push('brand.qr is missing: add the address your QR code should open, e.g. qr: "https://your-shop.com"');
-if (bad.length) stop(`Please fix ${storyFile}:\n  - ` + bad.join("\n  - "));
+const { bad, warn } = check(story, existsSync); for (const w of warn) console.warn(`! ${where(w)}${w.text}`);
+if (bad.length) stop(`Please fix ${storyFile}:\n  - ` + bad.map((b) => where(b) + b.text).join("\n  - "));
 
 // ---------- voice (only new or changed lines are generated) ----------
 const work = join("build", title), cache = join(work, "scenes"), edit = has("--edit"), draws = !["--page", "--stills", "--voice-only"].some(has);
@@ -123,31 +108,41 @@ ${css}html,body{margin:0;background:#000}#root{position:relative;width:1080px;he
 if (has("--page")) process.exit(0);
 
 // ---------- render ----------
-const hf = (a) => run(process.execPath, ["node_modules/hyperframes/dist/cli.js", ...a]);
-if (has("--stills")) { // one picture per line, three batches at once
-  const at = scenes.flatMap((s) => s.lines.map((l) => (l.start + l.dur * 0.7).toFixed(2))), dir = join("out", title + "-stills"); mkdirSync(dir, { recursive: true }); for (const f of readdirSync(dir)) if (/^(at|frame|contact)-.*\.(png|jpg)$/.test(f)) rmSync(join(dir, f));
-  await Promise.all([0, 1, 2].map((i) => at.filter((_, j) => j % 3 === i)).filter((a) => a.length).map((a) => new Promise((ok) => spawn(process.execPath, ["node_modules/hyperframes/dist/cli.js", "snapshot", page, "--at", a.join(","), "--no-end", "--keep", "--output", dir, ...(process.env.NO_GPU ? ["--no-browser-gpu"] : [])], { env, stdio: "ignore" }).on("exit", (c) => (c ? stop("Stills failed") : ok())))));
-  console.log(`✓ Pictures are in ${dir}`);
+const draft = has("--draft"), sharp = Math.min(3, Math.max(1, Math.round(Number(process.env.SHARP)) || (draft ? 1 : 2))); // the final picture is drawn twice as large and shrunk, which makes every edge smooth
+const hf = (a) => run(process.execPath, ["node_modules/hyperframes/dist/cli.js", ...a]), ff = (a) => run("ffmpeg", ["-v", "error", "-y", ...a]);
+if (has("--stills")) { // one picture per line, and all of them together on one sheet
+  const dir = join("out", title + "-stills"), shots = scenes.flatMap((s, i) => s.lines.map((l, j) => ({ t: l.start + l.dur * 0.7, file: join(dir, `scene-${String(i + 1).padStart(2, "0")}-line-${j + 1}.png`) })));
+  mkdirSync(dir, { recursive: true }); for (const f of readdirSync(dir)) if (/^(at|frame|contact|scene|all)-.*\.(png|jpg)$/.test(f)) rmSync(join(dir, f));
+  await stills({ page, env, shots, sharp }).catch((e) => stop(`Stills failed: ${e.message}`));
+  const list = join(page, "sheet.txt"), across = Math.min(shots.length, 6); writeFileSync(list, shots.map((s) => `file '${resolve(s.file).replaceAll("\\", "/").replaceAll("'", "'\\''")}'\nduration 1`).join("\n"));
+  ff(["-f", "concat", "-safe", "0", "-i", list, "-vf", `scale=360:-1,tile=${across}x${Math.ceil(shots.length / across)}:padding=8:color=white`, "-frames:v", "1", "-q:v", "3", join(dir, "all-lines.jpg")]);
+  console.log(`✓ ${shots.length} pictures are in ${dir}. All of them together: all-lines.jpg`);
 }
 else {
   // Each scene is drawn into its own file, named after everything that shapes its picture. Unchanged scenes are reused.
-  const ff = (a) => run("ffmpeg", ["-v", "error", "-y", ...a]), quality = has("--draft") ? "draft" : "high", version = (p) => JSON.parse(readFileSync(`node_modules/${p}/package.json`, "utf8")).version;
-  const look = createHash("md5").update(readdirSync("engine").filter((f) => f.endsWith(".js")).map((f) => readFileSync(join("engine", f), "utf8")).join("")).update(story.brand.logo ? readFileSync(story.brand.logo) : "")
-    .update(JSON.stringify([version("three"), version("hyperframes"), fps, quality, edit, story.brand, story.shop, Math.max(3, ...scenes.flatMap((s) => s.lines.map((l) => l.crowd || 0)))])).digest("hex");
+  const version = (p) => JSON.parse(readFileSync(`node_modules/${p}/package.json`, "utf8")).version, drawing = readdirSync("engine").filter((f) => f.endsWith(".js")).map((f) => readFileSync(join("engine", f), "utf8")).join("");
   const names = [...new Set(scenes.flatMap((s) => (s.people || []).map((p) => p.who)))]; // their order gives each person their own rhythm
-  const clips = scenes.map((s, i) => {
-    const words = edit ? { caption: 0, captionAt: 0 } : {}, own = JSON.stringify({ ...s, ...words, start: 0, end: s.end - s.start, lines: s.lines.map(({ wav, tone, take, speed, pitch, pause, ...l }) => ({ ...l, ...words, start: l.start - s.start })) }, (_, v) => (typeof v === "number" ? +v.toFixed(5) : v));
-    const people = (s.people || []).map((p) => [names.indexOf(p.who), story.cast[p.who]]);
-    return { s, i, frames: Math.round((s.end - s.start) * fps), file: join(cache, createHash("md5").update(look + own + JSON.stringify([people, i, i === scenes.length - 1])).digest("hex").slice(0, 16) + ".mp4") };
-  });
-  const todo = clips.filter((c) => !existsSync(c.file)); console.log(todo.length ? `Drawing ${todo.length} of ${clips.length} scenes (${todo.map((c) => c.i + 1).join(", ")}). The others have not changed.` : "No scene has changed. Nothing to draw.");
-  const workers = process.env.WORKERS || String(Math.max(1, Math.min(4, Math.floor(cpus().length / 2) - 2)));
-  for (const c of todo) { // finished scenes are kept, so a stopped render carries on where it was
-    const raw = join(page, "scene.mp4"), cut = join(page, "cut.mp4"); console.log(`\nScene ${c.i + 1}: ${(c.s.end - c.s.start).toFixed(1)} s`);
-    hf(["render", page, "--fps", String(fps), "--output", raw, "--quality", quality, "--workers", workers, "--start", c.s.start.toFixed(6), "--end", c.s.end.toFixed(6)]);
-    ff(["-i", raw, "-map", "0:v", "-c", "copy", cut]);
-    const got = Number(run("ffprobe", ["-v", "error", "-show_entries", "stream=nb_frames", "-of", "csv=p=0", cut], { stdio: ["ignore", "pipe", "inherit"] })); if (got !== c.frames) stop(`Scene ${c.i + 1} has ${got} frames instead of ${c.frames}. Run the same command again.`);
-    renameSync(cut, c.file);
+  const plan = (method) => { // the method is part of the name: scenes from two different encoders do not fit into one video
+    const look = createHash("md5").update(drawing).update(story.brand.logo ? readFileSync(story.brand.logo) : "")
+      .update(JSON.stringify([version("three"), method, fps, draft, edit, story.brand, story.shop, Math.max(3, ...scenes.flatMap((s) => s.lines.map((l) => l.crowd || 0)))])).digest("hex");
+    return scenes.map((s, i) => {
+      const words = edit ? { caption: 0, captionAt: 0 } : {}, own = JSON.stringify({ ...s, ...words, start: 0, end: s.end - s.start, lines: s.lines.map(({ wav, tone, take, speed, pitch, pause, ...l }) => ({ ...l, ...words, start: l.start - s.start })) }, (_, v) => (typeof v === "number" ? +v.toFixed(5) : v));
+      const people = (s.people || []).map((p) => [names.indexOf(p.who), story.cast[p.who]]);
+      return { s, i, from: s.start, frames: Math.round((s.end - s.start) * fps), file: join(cache, createHash("md5").update(look + own + JSON.stringify([people, i, i === scenes.length - 1])).digest("hex").slice(0, 16) + ".mp4") };
+    });
+  };
+  const say = (c) => console.log(`Scene ${c.i + 1}: ${(c.s.end - c.s.start).toFixed(1)} s`), left = () => clips.filter((c) => !existsSync(c.file));
+  const keep = (c, file) => { // finished scenes are kept, so a stopped render carries on where it was
+    const got = Number(run("ffprobe", ["-v", "error", "-show_entries", "stream=nb_frames", "-of", "csv=p=0", file], { stdio: ["ignore", "pipe", "inherit"] })); if (got !== c.frames) stop(`Scene ${c.i + 1} has ${got} frames instead of ${c.frames}. Run the same command again.`);
+    renameSync(file, c.file);
+  };
+  let clips = plan(process.env.SLOW ? "hyperframes" : `${encoder()} x${sharp}`), todo = left(), shown = 0; const began = Date.now();
+  console.log(todo.length ? `Drawing ${todo.length} of ${clips.length} scenes (${todo.map((c) => c.i + 1).join(", ")}). The others have not changed.` : "No scene has changed. Nothing to draw.");
+  if (todo.length && !process.env.SLOW) await film({ page, env, clips: todo, fps, draft, sharp, started: say, done: keep, percent: (p) => { if (p >= shown + 5 || p === 100) console.log(`Drawn ${(shown = Math.floor(p))}%`); } }).then(() => console.log(`Drawing took ${Math.round((Date.now() - began) / 1000)} seconds.`), (e) => { console.warn(`! The fast way did not work here: ${e.message}. Going on with the slow way.`); clips = plan("hyperframes"); });
+  for (const c of left()) { // the slow way: HyperFrames takes a screenshot of every frame. It works on almost any computer
+    const raw = join(page, "scene.mp4"), cut = join(page, "cut.mp4"); say(c);
+    hf(["render", page, "--fps", String(fps), "--output", raw, "--quality", draft ? "draft" : "high", ...(process.env.WORKERS ? ["--workers", process.env.WORKERS] : []), "--start", c.s.start.toFixed(6), "--end", c.s.end.toFixed(6)]);
+    ff(["-i", raw, "-map", "0:v", "-c", "copy", cut]); keep(c, cut);
   }
   const week = Date.now() - 7 * 864e5, used = new Set(clips.map((c) => c.file)); for (const f of readdirSync(cache).map((f) => join(cache, f))) if (!used.has(f) && statSync(f).mtimeMs < week) rmSync(f); // forget old versions
 
@@ -158,7 +153,7 @@ else {
     console.log(`\n✓ Timeline ready: ${dir}`); if (kept.length) console.log(`! Your hand edits were kept in: ${kept.join(", ")}. If the story's timing changed, add --fresh to start over (your version is saved beside it).`);
     if (!has("--no-open")) run(`npx -y openfilm@latest open "${dir}"`, [], { shell: true });
   } else {
-    const out = join("out", title + (has("--draft") ? "-draft" : "") + ".mp4"), list = join(page, "list.txt"); writeFileSync(list, clips.map((c) => `file '${resolve(c.file).replaceAll("\\", "/").replaceAll("'", "'\\''")}'`).join("\n"));
+    const out = join("out", title + (draft ? "-draft" : "") + ".mp4"), list = join(page, "list.txt"); writeFileSync(list, clips.map((c) => `file '${resolve(c.file).replaceAll("\\", "/").replaceAll("'", "'\\''")}'`).join("\n"));
     ff(["-f", "concat", "-safe", "0", "-i", list, "-i", mixFile, "-map", "0:v", "-map", "1:a", "-c:v", "copy", "-c:a", "aac", "-b:a", "192k", "-movflags", "+faststart", out]);
     console.log(`\n✓ Your video: ${out}\n`);
   }

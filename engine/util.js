@@ -22,3 +22,10 @@ export function fit(c, text, weight, size, max, fam = FONT) {
   if (w > max) { size = Math.floor(size * max / w); c.font = `${weight} ${size}px ${fam}`; }
   return size;
 }
+// Big emojis are slow to draw, so each one is drawn once and reused. Set the font first. Returns false if s is not just an emoji.
+const PIC = /^[\p{Extended_Pictographic}\p{Emoji_Modifier}\p{Regional_Indicator}\u200d\ufe0f]+$/u, drawn = new Map(), SHARP = 1.25;
+export function emoji(c, s, x, y, size) {
+  if (!PIC.test(s)) return false; const key = s + size; let k = drawn.get(key); const w = c.measureText(s).width;
+  if (!k) { k = canvas(Math.ceil(w * 1.3 * SHARP), Math.ceil(size * 1.7 * SHARP)); const g = k.getContext("2d"); g.scale(SHARP, SHARP); g.font = c.font; g.textAlign = "center"; g.textBaseline = "middle"; g.fillText(s, k.width / 2 / SHARP, k.height / 2 / SHARP); drawn.set(key, k); }
+  const W = k.width / SHARP, H = k.height / SHARP; c.drawImage(k, x - W / 2 + (c.textAlign === "left" ? w / 2 : c.textAlign === "right" ? -w / 2 : 0), y - H / 2, W, H); return true;
+}
