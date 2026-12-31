@@ -30,8 +30,8 @@ This project turns one story file into a vertical (1080×1920) 3D cartoon ad: vo
 - Set `brand.qr` whenever a QR code is shown.
 
 **4. Voices.** `node make.mjs <name>.js --voice-only` writes `out/<name>-audio.wav`. Let the user listen and approve before you draw anything.
-- Best: a clip from `assets/voices` with `person` and a `tone` on every line (NVIDIA card, `node setup.mjs --voice`). Invent a new speaker with `node voice.mjs <name> "<description>"`; try two or three and let the user choose. A bad line gets `take: 2`.
-- No NVIDIA card: `hi-IN-MadhurNeural` (man) and `hi-IN-SwaraNeural` (woman), online.
+- Best: a clip from `assets/voices` with `person` and a `tone` on every line (VoxCPM2; `node setup.mjs` installs it when there is an NVIDIA card). Invent a new speaker with `node voice.mjs <name> "<description>"`; try two or three and let the user choose. A bad line gets `take: 2`.
+- No NVIDIA card: `hi-IN-MadhurNeural` (man) and `hi-IN-SwaraNeural` (woman), online. VoxCPM2 also works there after `node setup.mjs --voice`, but takes about 2 to 3 minutes for each line. Let the user choose.
 - Very short lines (one or two words) sound worst. Make them a little longer.
 
 **5. Look at every picture.** `node make.mjs <name>.js --stills` writes one picture per line to `out/<name>-stills`, and all of them together to `all-lines.jpg`. Open that sheet first, then the single pictures. Check cut-off words, covered faces, wrong moods, empty scenes and spelling.

@@ -1,0 +1,7 @@
+# Better voices for computers without an NVIDIA card (slow), installed into ~/.voicelab by: node setup.mjs --voice
+--extra-index-url https://download.pytorch.org/whl/cpu
+torch==2.8.0
+torchaudio==2.8.0
+voxcpm==2.0.3
+soundfile>=0.14,<1
+scipy>=1.15,<2

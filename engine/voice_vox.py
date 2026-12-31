@@ -1,4 +1,4 @@
-"""Expressive voices with VoxCPM2 (Apache-2.0, runs on the graphics card). Called by make.mjs with a list of jobs.
+"""Expressive voices with VoxCPM2 (Apache-2.0). Runs on an NVIDIA card, or about 6 times slower without one. Called by make.mjs with a list of jobs.
 Every take is checked: right pitch for the person, and no extra sounds at the end. Bad takes are redone (up to 4 times)."""
 import json, os, sys, time, warnings
 warnings.filterwarnings("ignore"); os.environ.setdefault("HF_HUB_DISABLE_PROGRESS_BARS", "1")
@@ -22,6 +22,7 @@ if __name__ == "__main__":
     from voxcpm import VoxCPM
     jobs = json.load(open(sys.argv[1], encoding="utf-8")); refs = {}
     print(f"Loading the expressive voice (about 1 minute), then {len(jobs)} line(s)...", flush=True)
+    if not torch.cuda.is_available(): print("No NVIDIA card: this is slow, about 2 to 3 minutes for each line. Finished lines are kept.", flush=True)
     m = VoxCPM.from_pretrained("openbmb/VoxCPM2", load_denoiser=False, optimize=False); sr = m.tts_model.sample_rate; T = m.tts_model
 
     def memory(steps):  # how much speech the model can look back on. Its own setting (8192 steps, about 20 minutes) fills a 6 GB card and makes every line two to three times slower

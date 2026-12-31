@@ -8,8 +8,8 @@ This project turns a short story file into a vertical 3D cartoon ad with voices,
 ## What you need
 
 - Windows, macOS or Linux. Tested on Windows 11 only.
-- About 3 GB of free space, and internet for the setup.
-- Any computer works. A graphics card makes the drawing faster. The most expressive voices need an NVIDIA card with 6 GB; everyone else can use the free online voices.
+- Internet for the setup, and about 13 GB of free space: 3 GB for the project and 10 GB for the better voices.
+- **An NVIDIA graphics card with 6 GB or more, for fast better voices (step 4).** Without one, you use the free online voices, or make the better voices slowly.
 
 | AI tool | Works? |
 |---|---|
@@ -20,7 +20,7 @@ This project turns a short story file into a vertical 3D cartoon ad with voices,
 | Normal Claude chat (claude.ai or the phone app) | No. It cannot run the video tools |
 | No AI tool | Yes. Follow the steps below and edit `story.js` yourself |
 
-## Setup (about 10 minutes)
+## Setup (about 10 minutes, plus a 10 GB download for the voices)
 
 ### 1. Install four free programs
 
@@ -49,9 +49,40 @@ cd cartoon-ad-maker
 node setup.mjs
 ```
 
-It installs everything else, then makes a 2-second test video in `out/hello-draft.mp4`. You are done when it says **Ready**. If something is missing, it tells you what to type. You can run it again at any time: it only does what is missing.
+It installs everything else and makes a 2-second test video in `out/hello-draft.mp4`. It also looks for an NVIDIA card and tells you which voices you can use (step 4). It worked when it says **Ready**. If something is missing, it tells you what to type. You can run it again at any time: it only does what is missing.
 
-### 4. Open the folder in your AI tool
+### 4. Get the better voices (VoxCPM2)
+
+> **Fast only with an NVIDIA graphics card of 6 GB or more.** Without one, VoxCPM2 still works but is about 6 times slower.
+
+VoxCPM2 is a free, open-source AI voice that acts each line with the feeling you choose. It runs on your own computer. The setup in step 3 checks your graphics card:
+
+| Your computer | What the setup does | One spoken line |
+|---|---|---|
+| NVIDIA card, 6 GB or more | Installs VoxCPM2 by itself (about 5 GB) | about 20 seconds |
+| No NVIDIA card, or a smaller one | Says so, and uses the free online voices: `hi-IN-MadhurNeural` (man) and `hi-IN-SwaraNeural` (woman). They need internet and sound flatter | a few seconds |
+
+**No NVIDIA card, but you want the better voices?** Run this. Each line then takes about 2 to 3 minutes, so a 13-line reel needs half an hour or more. You need 16 GB of memory:
+
+```powershell
+node setup.mjs --voice
+```
+
+This was tested on one Windows laptop, with the card hidden from VoxCPM2. AMD and Intel graphics cards do not make it faster. Macs are not tested yet.
+
+**Invent your first speaker** from a description:
+
+```powershell
+node voice.mjs shopkeeper "middle-aged man, deep warm voice"
+```
+
+The first speaker takes longest, because another 5 GB is downloaded once. After that, these voices work without internet. Listen to `assets/voices/shopkeeper.wav`. For a different one, add `2` or `3` at the end of the command.
+
+`story.js` starts with the online voices. [Better voice](README.md#better-voice) in the README shows how to use your new speaker in a story.
+
+Nobody real is copied. You can also use your own recording as a clip, but only use a real person's voice with their permission.
+
+### 5. Open the folder in your AI tool
 
 **Claude desktop app:** open the **Code** tab and choose the `cartoon-ad-maker` folder.
 
@@ -82,22 +113,6 @@ It first asks about your business, then shows you the script, the voices and pic
 Times are from a laptop with an RTX 3050. Without a graphics card it takes much longer. After the first time, only the scenes you changed are drawn again.
 
 Every option is explained in [README.md](README.md), and `examples/all-options.js` shows all of them.
-
-## Better voices (optional)
-
-`story.js` uses free online voices. For the most natural, acted voices you need an NVIDIA card with 6 GB. It downloads about 10 GB:
-
-```powershell
-node setup.mjs --voice
-```
-
-Then invent your speakers from a description:
-
-```powershell
-node voice.mjs shopkeeper "middle-aged man, deep warm voice"
-```
-
-Nobody real is copied. You can also use your own recording as a clip, but only use a real person's voice with their permission.
 
 ## Live preview and hand editing (optional)
 
@@ -170,7 +185,10 @@ Start with `node setup.mjs --check`. It tests each part and prints the fix.
 | `node`, `python` or `ffmpeg` "is not recognized" | Close the terminal and open a new one. If it still fails, install it again from step 1 |
 | Windows opens the Microsoft Store instead of Python | Install Python with the command in step 1 |
 | "Setup is not finished" | Run `node setup.mjs` |
+| "No NVIDIA card was found", but the computer has one | Install its driver from [nvidia.com](https://www.nvidia.com/drivers), restart and run `node setup.mjs` again |
+| "The better voices could not be installed" | Everything else works. Check the internet and the free space, then run `node setup.mjs --voice` again |
 | "This story uses the expressive voice, which is not installed" | Run `node setup.mjs --voice`, or use `hi-IN-MadhurNeural` (man) and `hi-IN-SwaraNeural` (woman) in `voices` |
+| "The voice could not be made" or "Step failed: engine/voice_vox.py" | Close games, video editors and other big programs, then run the same command again |
 | "Could not make every voice line" | The online voices need internet. Run the same command again: finished lines are kept |
 | The render stopped halfway | Run the same command again. Finished scenes are kept |
 | Out of memory, or the computer is very slow | Use one worker and normal size. PowerShell: `$env:WORKERS=1; $env:SHARP=1; npm run make`. macOS and Linux: `WORKERS=1 SHARP=1 npm run make` |
@@ -185,7 +203,8 @@ When asked to set this up:
 
 1. Run `node setup.mjs --check`. If Node itself is missing, start with the table in step 1.
 2. Ask before installing any program from step 1. Use the command for the user's system.
-3. Run `node setup.mjs`. It takes several minutes, so give it a long timeout or run it in the background. Do not add `--voice` unless the user wants it: it is a 10 GB download.
+3. Tell the user that with an NVIDIA card the setup also downloads the better voices (5 GB, and 5 GB more for the first voice). Then run `node setup.mjs` in the background. It takes several minutes, and much longer when it downloads the voices.
 4. It must end with "Ready". Then look at `out/hello-draft.mp4` or tell the user where it is.
-5. Read `AGENTS.md` before making a video.
-6. For GitHub: the user creates the repository and signs in. Ask before every first push, say whether the repository is public or private, and check `git ls-files` for private files first. Never use `git add -f` on somebody's story, script, logo or voice unless they ask.
+5. If it says that no NVIDIA card was found, pass that on in plain words: the online voices work now, and VoxCPM2 sounds better but takes about 2 to 3 minutes for each line. Run `node setup.mjs --voice` only when the user says yes.
+6. Read `AGENTS.md` before making a video.
+7. For GitHub: the user creates the repository and signs in. Ask before every first push, say whether the repository is public or private, and check `git ls-files` for private files first. Never use `git add -f` on somebody's story, script, logo or voice unless they ask.

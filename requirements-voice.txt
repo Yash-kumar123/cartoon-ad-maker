@@ -1,4 +1,4 @@
-# Expressive voice, installed into ~/.voicelab by: node setup.mjs --voice   (NVIDIA card, Windows or Linux)
+# Better voices for computers with an NVIDIA card (Windows or Linux), installed into ~/.voicelab by: node setup.mjs
 --extra-index-url https://download.pytorch.org/whl/cu128
 torch==2.8.0+cu128
 torchaudio==2.8.0+cu128

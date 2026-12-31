@@ -153,7 +153,7 @@ There are three kinds. Set them in `voices`:
 
 | Voice | Sound | Where it runs |
 |---|---|---|
-| `{ clip: "assets/voices/shopkeeper.wav", person: "middle-aged man", tone: "friendly" }` | Most expressive. Copies the clip's voice and acts the `tone` | On this computer (NVIDIA card, 6 GB) |
+| `{ clip: "assets/voices/shopkeeper.wav", person: "middle-aged man", tone: "friendly" }` | Most expressive. Copies the clip's voice and acts the `tone` | On this computer (fast with an NVIDIA card of 6 GB, about 6 times slower without) |
 | `hi-IN-MadhurNeural` `hi-IN-SwaraNeural` | Man / woman, fluent but flatter | Online (Microsoft Edge voices, free, no account) |
 | `hm_omega` `hm_psi` `hf_alpha` `hf_beta` | Plainest, weak on English words | On this computer |
 
@@ -175,7 +175,7 @@ There are three kinds. Set them in `voices`:
 
 ## Setting up on another computer
 
-See [SETUP.md](SETUP.md). In short: `node setup.mjs`, and `node setup.mjs --voice` for the expressive voice.
+See [SETUP.md](SETUP.md). In short: `node setup.mjs`. With an NVIDIA card it also installs the expressive voice. Without one, `node setup.mjs --voice` adds it, but it is slow.
 
 ## Smoothness
 

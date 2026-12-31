@@ -43,7 +43,7 @@ const json = (n, d) => { const p = join(work, n); writeFileSync(p, JSON.stringif
 const acted = jobs.filter((j) => j.vox); jobs.splice(0, jobs.length, ...jobs.filter((j) => !j.vox));
 if (acted.length) {
   const vpy = [process.env.VOICE_PYTHON, join(homedir(), ".voicelab/Scripts/python.exe"), join(homedir(), ".voicelab/bin/python")].find((p) => p && existsSync(p));
-  if (!vpy) stop("This story uses the expressive voice, which is not installed. Run: node setup.mjs --voice   (NVIDIA card needed). Or use hi-IN-MadhurNeural / hi-IN-SwaraNeural in voices.");
+  if (!vpy) stop("This story uses the expressive voice, which is not installed. Run: node setup.mjs --voice   (slow without an NVIDIA card). Or use hi-IN-MadhurNeural / hi-IN-SwaraNeural in voices.");
   run(vpy, ["engine/voice_vox.py", json("vox.json", acted)], { stdio: ["ignore", "inherit", openSync(join(work, "voice-errors.txt"), "w")] });
 }
 const parts = jobs.some((j) => j.voice.endsWith("Neural")) ? 1 : Math.min(3, Math.ceil(jobs.length / 3)); // up to 3 voices at once

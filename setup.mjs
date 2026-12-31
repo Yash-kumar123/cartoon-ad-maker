@@ -1,11 +1,11 @@
 // Sets up this project on a new computer. Safe to run again: it only does what is missing.
-//   node setup.mjs            install everything, then make a small test video
+//   node setup.mjs            install everything, then make a small test video. With an NVIDIA card, also the better voices
 //   node setup.mjs --check    only look at what is ready and what is missing
-//   node setup.mjs --voice    also install the expressive voice (NVIDIA graphics card, about 10 GB)
+//   node setup.mjs --voice    install the better voices (VoxCPM2) without an NVIDIA card too: they work, but slowly
 import { spawn, spawnSync } from "node:child_process";
 import { createHash } from "node:crypto";
 import { createReadStream, createWriteStream, existsSync, mkdirSync, renameSync, rmSync, statSync } from "node:fs";
-import { homedir } from "node:os";
+import { homedir, totalmem } from "node:os";
 import { join } from "node:path";
 import { Readable, Transform } from "node:stream";
 import { pipeline } from "node:stream/promises";
@@ -27,10 +27,10 @@ const line = (good, name, note = "") => console.log(`${good ? "✓" : "✗"} ${n
 
 // ---------- the programs you install yourself ----------
 const get = (w, m, l) => (win ? w : mac ? m : l);
-function findPython() { // the newest supported one on this computer: 3.10 to 3.14
+function findPython(newest = 14) { // the first supported one on this computer: 3.10 to 3.14
   for (const [cmd, ...pre] of [...(win ? [["py", "-3"]] : []), ["python3"], ["python"], ...["3.14", "3.13", "3.12", "3.11", "3.10"].map((v) => (win ? ["py", `-${v}`] : [`python${v}`]))]) {
     const v = ask(cmd, [...pre, "-c", "import sys;print(*sys.version_info[:2])"])?.split(" ").map(Number);
-    if (v && v[0] === 3 && v[1] >= 10 && v[1] <= 14) return { cmd, pre, version: v.join(".") };
+    if (v && v[0] === 3 && v[1] >= 10 && v[1] <= newest) return { cmd, pre, version: v.join(".") };
   }
 }
 function programs() {
@@ -41,13 +41,28 @@ function programs() {
   return { ok: node && python && ffmpeg, python };
 }
 
+// ---------- the graphics card: VoxCPM2, the better voice, is fast on an NVIDIA card with 6 GB and about 6 times slower without one ----------
+const smi = ask("nvidia-smi", ["--query-gpu=name,memory.total", "--format=csv,noheader,nounits"])?.split("\n")[0].split(", "), fast = Number(smi?.[1]) >= 5900;
+const cardNote = !smi ? "not found on this computer" : `${smi[0].trim()} (${Math.round(smi[1] / 1024)} GB)${fast ? "" : ": too small for fast voices, they need 6 GB"}`;
+const slowVoice = () => console.log(`
+! ${smi ? "The NVIDIA card in this computer is too small for the better voices." : "No NVIDIA card was found on this computer."}
+  Your videos use the free online voices. They work now and need internet.
+
+  Do you want better voices? Then install VoxCPM2 with this command:
+
+      node setup.mjs --voice
+
+  It works without the card, but making voices takes much longer:
+  about 2 to 3 minutes for each line, instead of about 20 seconds.
+  It downloads about 6 GB and needs 16 GB of memory${totalmem() < 15e9 ? `. This computer has ${Math.round(totalmem() / 2 ** 30)} GB, so it may not work here` : ""}.`);
+
 // ---------- what this script installs ----------
 const ready = {
   parts: () => ["hyperframes", "puppeteer-core", "three", "esbuild", "@fontsource/rubik", "@fontsource/baloo-2"].every((p) => existsSync(`node_modules/${p}/package.json`)),
   python: () => existsSync(PY) && ask(PY, ["-c", "import kokoro_onnx, edge_tts, soundfile, scipy.signal; print('ok')"]) === "ok",
   models: () => MODELS.every(([n, size]) => existsSync(join("models", n)) && statSync(join("models", n)).size === size),
   browser: () => existsSync(HF) && !!ask(process.execPath, [HF, "browser", "path"]),
-  voice: () => existsSync(bin(VOICE, "python")) && ask(bin(VOICE, "python"), ["-c", "import importlib.util as u, torch; print('ok' if u.find_spec('voxcpm') and torch.cuda.is_available() else 'no')"]) === "ok",
+  voice: () => existsSync(bin(VOICE, "python")) && ask(bin(VOICE, "python"), ["-c", `import importlib.util as u, torch; print('ok' if u.find_spec('voxcpm') and (torch.cuda.is_available() or ${fast ? "False" : "True"}) else 'no')`]) === "ok",
 };
 const NAMES = { parts: ["Video tools", "node_modules"], python: ["Voice tools", ".venv"], models: ["Offline voice", "models"], browser: ["Render browser", "Chrome, used in the background"] };
 
@@ -63,18 +78,14 @@ async function model([name, size, sum]) {
   renameSync(part, file);
 }
 
-async function voice(python) { // copies a short clip's voice and acts each line; needs an NVIDIA card
-  const card = ask("nvidia-smi", ["--query-gpu=name,memory.total", "--format=csv,noheader,nounits"])?.split("\n")[0].split(", ");
-  if (!card || Number(card[1]) < 5900) return line(false, "Expressive voice", `needs an NVIDIA card with 6 GB${card ? `, this one is ${card[0]}` : ""}. Use the online voices instead: hi-IN-MadhurNeural, hi-IN-SwaraNeural`);
-  if (!ready.voice()) {
-    console.log("\nInstalling the expressive voice (about 5 GB now, 5 GB more the first time you use it)...");
-    if (!existsSync(bin(VOICE, "python"))) await run(python.cmd, [...python.pre, "-m", "venv", VOICE]);
-    await run(bin(VOICE, "python"), ["-m", "pip", "install", "-r", "requirements-voice.txt"]);
-  }
-  line(ready.voice(), "Expressive voice", card[0]);
+async function voice() { // copies a short clip's voice and acts each line
+  const python = findPython(13); if (!python) throw new Error(`It needs Python 3.10 to 3.13. ${get("winget install Python.Python.3.12", "brew install python@3.12", "sudo apt install python3.12 python3.12-venv")}`);
+  if (!existsSync(bin(VOICE, "python"))) await run(python.cmd, [...python.pre, "-m", "venv", VOICE]);
+  await run(bin(VOICE, "python"), ["-m", "pip", "install", "-r", fast ? "requirements-voice.txt" : "requirements-voice-slow.txt"]);
+  if (!ready.voice()) throw new Error(fast ? "The voice tool cannot use the NVIDIA card. Update its driver from nvidia.com." : "The voice tool does not start.");
 }
 
-console.log("\nPrograms on this computer"); const { ok, python } = programs();
+console.log("\nPrograms on this computer"); const { ok, python } = programs(); console.log(`${fast ? "✓" : "–"} ${"NVIDIA card".padEnd(18)} ${cardNote}`);
 if (!ok && !has("--check")) stop("Install the programs marked ✗, open a new terminal, then run this again.");
 
 if (!has("--check")) {
@@ -85,12 +96,11 @@ if (!has("--check")) {
   if (todo.length) console.log("\nInstalling, a few minutes..."); // all at the same time
   const failed = (await Promise.allSettled(todo)).filter((r) => r.status === "rejected"); if (failed.length) stop(failed.map((f) => f.reason.message).join("\n  "));
   if (!ready.browser()) await run(process.execPath, [HF, "browser", "ensure"]);
-  if (has("--voice")) await voice(python);
 }
 
 console.log("\nIn this project"); let good = !!ok;
 for (const [k, [name, note]] of Object.entries(NAMES)) { const r = ready[k](); good &&= r; line(r, name, r ? note : "missing. Run: node setup.mjs"); }
-if (has("--check")) console.log(`${ready.voice() ? "✓" : "–"} Expressive voice   ${ready.voice() ? VOICE : "not installed (optional). To add it: node setup.mjs --voice"}`);
+let better = ready.voice(); if (has("--check") || better) console.log(`${better ? "✓" : "–"} ${"Better voices".padEnd(18)} ${better ? `VoxCPM2${fast ? "" : ", slow without an NVIDIA card"}` : "not installed. Run: node setup.mjs" + (fast ? "" : " --voice   (slow without an NVIDIA card)")}`);
 if (!good) stop("Not ready yet. Fix the lines marked ✗, then run: node setup.mjs");
 
 if (!has("--check")) {
@@ -98,5 +108,10 @@ if (!has("--check")) {
   await run(process.execPath, ["make.mjs", "examples/hello.js", "--draft"], { stdio: ["ignore", "pipe", "inherit"] }).catch((e) => stop(`The test video failed: ${e.message}\n  Run this to see why: node make.mjs examples/hello.js --draft`));
   const seen = ask("ffprobe", ["-v", "error", "-show_entries", "stream=codec_type", "-of", "csv=p=0", video]) || ""; if (!/video/.test(seen) || !/audio/.test(seen)) stop("The test video has no picture or no sound. Run: node make.mjs examples/hello.js --draft");
   line(true, "Test video", video);
+  if (!better && (fast || has("--voice"))) {
+    console.log(`\n${fast ? "NVIDIA card found. " : ""}Installing the better voices, VoxCPM2: about ${fast ? 5 : 1} GB now, and 5 GB more when you make the first voice.\nEverything else is ready, so you can stop this with Ctrl+C and run it again later.\n`);
+    better = await voice().then(() => true, (e) => console.error(`\n✗ The better voices could not be installed: ${e.message}\n  Everything else works, with the online voices. To try again: node setup.mjs${fast ? "" : " --voice"}`));
+    if (better) line(true, "Better voices", `VoxCPM2${fast ? "" : ". Making voices is slow on this computer: about 2 to 3 minutes for each line"}`);
+  } else if (!better) slowVoice();
 }
 console.log("\n✓ Ready. Make a video: change story.js, then run  npm run make\n");
