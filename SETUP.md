@@ -134,6 +134,10 @@ npx skills add openfilm/openfilm --skill openfilm -a claude-code --copy -y
 
 For **OpenChatCut**, a separate app with a bigger timeline, see [README.md](README.md#openchatcut-optional-not-tested-here-yet).
 
+## Vaxalor (only for Vaxalor's team)
+
+Say *"Set up Vaxalor"* to your AI tool and give it the Vaxalor pack. [VAXALOR-SETUP.md](VAXALOR-SETUP.md) explains it.
+
 ## Put your own copy on GitHub
 
 **The easy way:** click **Fork** at the top of the GitHub page. Then clone your fork in step 2 instead.

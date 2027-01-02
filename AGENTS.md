@@ -7,6 +7,8 @@ This project turns one story file into a vertical (1080×1920) 3D cartoon ad: vo
 | The user… | You |
 |---|---|
 | is on a new computer | follow "For AI tools" in `SETUP.md`; `node setup.mjs --check` must end with "Ready" |
+| says "set up Vaxalor" | follow `VAXALOR-SETUP.md`. Ask for the Vaxalor pack first when `vaxalor.md` is missing |
+| wants a video for Vaxalor or with Anshul CEO | follow `vaxalor.md`. Not there? `VAXALOR-SETUP.md` |
 | wants a new video | follow "Make a reel" below |
 | sends a filled-in form from `SCRIPT-TEMPLATE.md` | that is the brief: start at step 1 and ask only for what is missing |
 | asks how to send an idea, scene or script | show them the two forms in `SCRIPT-TEMPLATE.md` |
@@ -39,6 +41,8 @@ This project turns one story file into a vertical (1080×1920) 3D cartoon ad: vo
 **6. Render.** Final: `node make.mjs <name>.js` → `out/<name>.mp4`, about 2 minutes per minute of video on an RTX 3050 laptop, and much longer without a graphics card. A laptop on battery is slower. Run it in the background. A stopped render continues where it was. Use `--draft` when the user wants to see the movement sooner.
 
 **7. Check the result before you say it is done.** Look at frames from the start, every scene change and the end. Confirm that it has sound and the expected length.
+
+**8. Keep the video folder clean.** Only finished videos lie directly in the output folder, so the user sees them at once. Covers, captions, voice samples, pictures, tests and old versions go into `other-files/` inside it. Move an old version there, never delete it.
 
 ## Rules
 

@@ -13,6 +13,10 @@ edit/
 !/story.js
 /assets/
 
+# private: the Vaxalor manual and pack (VAXALOR-SETUP.md)
+/vaxalor.md
+/vaxalor-pack*.zip
+
 # private: script drafts, keys, settings of one computer
 *-script.txt
 *-script-draft.txt
